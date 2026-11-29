@@ -7,6 +7,7 @@ import pytest
 from aqman.models import Parameter
 from aqman.services import NotFoundError, ParameterService, ValidationError
 from aqman.ui.components import parameter_catalog as parameter_catalog_module
+from aqman.ui.components import translated_component as translated_component_module
 from aqman.ui.components.parameter_catalog import ParameterCatalog
 
 
@@ -130,9 +131,9 @@ def catalog_setup(monkeypatch: pytest.MonkeyPatch):
     fake_ui = FakeUI()
     monkeypatch.setattr(parameter_catalog_module, "ui", fake_ui)
     monkeypatch.setattr(
-        parameter_catalog_module,
+        translated_component_module,
         "translate",
-        lambda _language, key: key,
+        lambda _language, key, **_values: key,
     )
     service = Mock(spec=ParameterService)
     changed_parameters: list[list[Parameter]] = []

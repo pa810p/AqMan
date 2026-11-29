@@ -8,7 +8,7 @@ from nicegui import ui
 
 from aqman.models import WaterSource
 from aqman.services import ValidationError
-from aqman.translations import translate
+from aqman.ui.components.translated_component import TranslatedComponent
 from aqman.ui.components.date_time_picker import DateTimePicker
 
 
@@ -20,7 +20,7 @@ class WaterChangeValues:
     description: str | None
 
 
-class WaterChangeForm:
+class WaterChangeForm(TranslatedComponent):
     def __init__(
         self,
         language: str,
@@ -79,6 +79,3 @@ class WaterChangeForm:
 
     def refresh_datetime(self) -> None:
         self._datetime.set_to_now()
-
-    def _t(self, key: str) -> str:
-        return translate(self._language, key)

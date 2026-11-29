@@ -10,10 +10,10 @@ from aqman.services import (
     ParameterService,
     ValidationError,
 )
-from aqman.translations import translate
+from aqman.ui.components.translated_component import TranslatedComponent
 
 
-class ParameterCatalog:
+class ParameterCatalog(TranslatedComponent):
     def __init__(
         self,
         parameter_service: ParameterService,
@@ -166,6 +166,3 @@ class ParameterCatalog:
                     on_click=delete,
                 ).props("color=negative")
         confirmation.open()
-
-    def _t(self, key: str) -> str:
-        return translate(self._language, key)

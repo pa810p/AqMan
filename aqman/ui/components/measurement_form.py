@@ -8,7 +8,7 @@ from nicegui import ui
 
 from aqman.models import Parameter
 from aqman.services import ValidationError
-from aqman.translations import translate
+from aqman.ui.components.translated_component import TranslatedComponent
 from aqman.ui.components.date_time_picker import DateTimePicker
 from aqman.ui.components.select_options import retain_or_first_option
 
@@ -22,7 +22,7 @@ class MeasurementValues:
     note: str | None
 
 
-class MeasurementForm:
+class MeasurementForm(TranslatedComponent):
     def __init__(
         self,
         language: str,
@@ -94,6 +94,3 @@ class MeasurementForm:
 
     def refresh_datetime(self) -> None:
         self._datetime.set_to_now()
-
-    def _t(self, key: str) -> str:
-        return translate(self._language, key)

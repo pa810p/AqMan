@@ -1,5 +1,5 @@
 from collections.abc import Generator
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from io import BytesIO
 from pathlib import Path
 
@@ -569,6 +569,37 @@ def test_daily_history_groups_same_day_records_and_keeps_all_entries(services) -
         WaterSource.RO,
         WaterSource.TAP,
     ]
+
+
+def test_daily_history_since_limits_results_to_local_days_from_the_given_date(
+    services,
+) -> None:
+    aquariums, parameters, records = services
+    aquarium = aquariums.create_aquarium("Range", 80, None)
+    ph = parameters.create_parameter("pH", "—", None)
+    since = date(2026, 3, 10)
+    day_start = datetime.combine(since, time.min).astimezone()
+    before_boundary = day_start - timedelta(minutes=1)
+
+    for timestamp in (before_boundary, day_start, day_start + timedelta(days=1)):
+        records.record_measurement(aquarium.id, timestamp, ph.id, 7.0, None)
+        records.add_note(aquarium.id, timestamp, None, "Note")
+        records.add_water_change(aquarium.id, timestamp, WaterSource.RO, 10, None)
+
+    limited = records.daily_history(aquarium.id, since=since)
+
+    assert [day.day for day in limited] == [date(2026, 3, 11), since]
+    assert all(day.measurements and day.notes and day.water_changes for day in limited)
+    assert len(records.daily_history(aquarium.id)) == 3
+
+
+def test_get_aquarium_returns_existing_or_raises_not_found(services) -> None:
+    aquariums, _, _ = services
+    aquarium = aquariums.create_aquarium("Single", 50, None)
+
+    assert aquariums.get_aquarium(aquarium.id).name == "Single"
+    with pytest.raises(NotFoundError, match="Aquarium not found"):
+        aquariums.get_aquarium(aquarium.id + 1)
 
 
 def test_rejects_invalid_values_and_naive_datetimes(services) -> None:

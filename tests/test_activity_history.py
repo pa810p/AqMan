@@ -69,7 +69,10 @@ def _make_history(
     range_days=365,
 ):
     service = Mock()
-    service.daily_history.return_value = daily_history or []
+    days = daily_history or []
+    service.daily_history.side_effect = lambda _aquarium_id, since=None: [
+        day for day in days if since is None or day.day >= since
+    ]
     errors = []
     dialogs = Mock()
     history = ActivityHistory(
@@ -317,7 +320,10 @@ def test_refresh_renders_daily_rows_slots_and_edit_handlers(monkeypatch) -> None
 
     history.refresh()
 
-    service.daily_history.assert_called_once_with(3)
+    service.daily_history.assert_called_once()
+    call_args, call_kwargs = service.daily_history.call_args
+    assert call_args == (3,)
+    assert isinstance(call_kwargs["since"], date)
     table = fake_ui.tables[0]
     assert table.row_key == "id"
     assert table.pagination == 10
@@ -464,7 +470,7 @@ def test_refresh_shows_empty_state_when_no_activity_is_in_date_range(monkeypatch
             lambda: (_ for _ in ()).throw(ValidationError("choose an aquarium")),
             0,
         ),
-        (lambda: 3, 1),
+        (lambda: 3, 2),
     ],
 )
 def test_refresh_shows_empty_state_for_missing_aquarium_or_history(

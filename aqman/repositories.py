@@ -186,6 +186,8 @@ def get_fertilizer_application(
 def list_fertilizer_applications(
     session: Session,
     aquarium_id: int,
+    *,
+    start: datetime | None = None,
 ) -> list[FertilizerApplication]:
     statement = (
         select(FertilizerApplication)
@@ -193,6 +195,8 @@ def list_fertilizer_applications(
         .options(selectinload(FertilizerApplication.fertilizer))
         .order_by(FertilizerApplication.timestamp.desc(), FertilizerApplication.id.desc())
     )
+    if start is not None:
+        statement = statement.where(FertilizerApplication.timestamp >= start)
     return list(session.scalars(statement))
 
 
@@ -327,13 +331,20 @@ def delete_measurement(session: Session, measurement: Measurement) -> None:
     session.delete(measurement)
 
 
-def list_measurements(session: Session, aquarium_id: int) -> list[Measurement]:
+def list_measurements(
+    session: Session,
+    aquarium_id: int,
+    *,
+    start: datetime | None = None,
+) -> list[Measurement]:
     statement = (
         select(Measurement)
         .where(Measurement.aquarium_id == aquarium_id)
         .options(selectinload(Measurement.parameter))
         .order_by(Measurement.timestamp.desc(), Measurement.id.desc())
     )
+    if start is not None:
+        statement = statement.where(Measurement.timestamp >= start)
     return list(session.scalars(statement))
 
 
@@ -403,12 +414,19 @@ def delete_note(session: Session, note: Note) -> None:
     session.delete(note)
 
 
-def list_notes(session: Session, aquarium_id: int) -> list[Note]:
+def list_notes(
+    session: Session,
+    aquarium_id: int,
+    *,
+    start: datetime | None = None,
+) -> list[Note]:
     statement = (
         select(Note)
         .where(Note.aquarium_id == aquarium_id)
         .order_by(Note.timestamp.desc(), Note.id.desc())
     )
+    if start is not None:
+        statement = statement.where(Note.timestamp >= start)
     return list(session.scalars(statement))
 
 
@@ -449,10 +467,17 @@ def delete_water_change(session: Session, water_change: WaterChange) -> None:
     session.delete(water_change)
 
 
-def list_water_changes(session: Session, aquarium_id: int) -> list[WaterChange]:
+def list_water_changes(
+    session: Session,
+    aquarium_id: int,
+    *,
+    start: datetime | None = None,
+) -> list[WaterChange]:
     statement = (
         select(WaterChange)
         .where(WaterChange.aquarium_id == aquarium_id)
         .order_by(WaterChange.timestamp.desc(), WaterChange.id.desc())
     )
+    if start is not None:
+        statement = statement.where(WaterChange.timestamp >= start)
     return list(session.scalars(statement))

@@ -12,11 +12,11 @@ from aqman.services import (
     RecordService,
     ValidationError,
 )
-from aqman.translations import translate
+from aqman.ui.components.translated_component import TranslatedComponent
 from aqman.ui.components.date_time_picker import DateTimePicker
 
 
-class RecordEditDialogs:
+class RecordEditDialogs(TranslatedComponent):
     def __init__(
         self,
         record_service: RecordService,
@@ -427,6 +427,3 @@ class RecordEditDialogs:
                     ui.button(self._t("cancel"), on_click=dialog.close).props("flat")
                     ui.button(self._t("save"), on_click=save, icon="save")
         dialog.open()
-
-    def _t(self, key: str) -> str:
-        return translate(self._language, key)

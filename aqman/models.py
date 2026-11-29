@@ -26,6 +26,9 @@ def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+DEFAULT_TARGET_INCREASE_PPM = 5.0
+
+
 class UTCDateTime(TypeDecorator[datetime]):
     impl = DateTime
     cache_ok = True
@@ -120,8 +123,8 @@ class Fertilizer(Base):
     default_target_increase_ppm: Mapped[float] = mapped_column(
         Float,
         nullable=False,
-        default=5.0,
-        server_default=text("5.0"),
+        default=DEFAULT_TARGET_INCREASE_PPM,
+        server_default=text(str(DEFAULT_TARGET_INCREASE_PPM)),
     )
     created_at: Mapped[datetime] = mapped_column(
         UTCDateTime(),

@@ -4,16 +4,17 @@ from collections.abc import Callable
 
 from nicegui import ui
 
-from aqman.models import Fertilizer
+from aqman.fertilizer_calculations import MIN_TARGET_INCREASE_PPM
+from aqman.models import DEFAULT_TARGET_INCREASE_PPM, Fertilizer
 from aqman.services import (
     FertilizerService,
     NotFoundError,
     ValidationError,
 )
-from aqman.translations import translate
+from aqman.ui.components.translated_component import TranslatedComponent
 
 
-class FertilizerCatalog:
+class FertilizerCatalog(TranslatedComponent):
     def __init__(
         self,
         fertilizer_service: FertilizerService,
@@ -127,9 +128,9 @@ class FertilizerCatalog:
                 value=(
                     fertilizer.default_target_increase_ppm
                     if fertilizer
-                    else 5.0
+                    else DEFAULT_TARGET_INCREASE_PPM
                 ),
-                min=0.1,
+                min=MIN_TARGET_INCREASE_PPM,
             ).classes("w-full")
             ui.label(self._t("fertilizer_effects")).classes("text-subtitle1")
             if not parameters:
@@ -325,6 +326,3 @@ class FertilizerCatalog:
                     on_click=delete,
                 ).props("color=negative")
         dialog.open()
-
-    def _t(self, key: str, **values: object) -> str:
-        return translate(self._language, key, **values)

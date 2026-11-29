@@ -1,8 +1,13 @@
+from collections.abc import Callable
 from datetime import datetime
-from functools import partial
+from functools import partial, wraps
 
 from nicegui import ui
 
+from aqman.config import (
+    DEFAULT_ACTIVITY_HISTORY_PAGE_SIZE,
+    DEFAULT_ACTIVITY_HISTORY_RANGE_DAYS,
+)
 from aqman.logger import get_logger
 from aqman.models import (
     WaterSource,
@@ -138,6 +143,17 @@ def _notify_error(error: Exception) -> None:
     ui.notify(str(error), type="negative")
 
 
+def _report_handled_errors[**P](handler: Callable[P, None]) -> Callable[P, None]:
+    @wraps(handler)
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> None:
+        try:
+            handler(*args, **kwargs)
+        except (ValidationError, NotFoundError) as error:
+            _notify_error(error)
+
+    return wrapper
+
+
 def build_ui(
     aquarium_service: AquariumService,
     parameter_service: ParameterService,
@@ -145,8 +161,8 @@ def build_ui(
     record_service: RecordService,
     language: str = "en",
     show_time_in_datetime_picker: bool = True,
-    activity_history_page_size: int = 10,
-    activity_history_range_days: int = 365,
+    activity_history_page_size: int = DEFAULT_ACTIVITY_HISTORY_PAGE_SIZE,
+    activity_history_range_days: int = DEFAULT_ACTIVITY_HISTORY_RANGE_DAYS,
 ) -> None:
     if language not in LANGUAGE_NAMES:
         language = "en"
@@ -322,11 +338,9 @@ def build_ui(
         except ValidationError as error:
             _notify_error(error)
             return
-        aquarium = next(
-            (item for item in aquarium_service.list_aquariums() if item.id == aquarium_id),
-            None,
-        )
-        if aquarium is None:
+        try:
+            aquarium = aquarium_service.get_aquarium(aquarium_id)
+        except NotFoundError:
             ui.notify(t("aquarium_not_found"), type="negative")
             return
         aquarium_dialog.open(aquarium)
@@ -376,11 +390,9 @@ def build_ui(
             if selected_aquarium_id is None:
                 ui.label(t("choose_aquarium_details"))
                 return
-            aquarium = next(
-                (item for item in aquarium_service.list_aquariums() if item.id == selected_aquarium_id),
-                None,
-            )
-            if aquarium is None:
+            try:
+                aquarium = aquarium_service.get_aquarium(selected_aquarium_id)
+            except NotFoundError:
                 ui.label(t("aquarium_not_found"))
                 return
             with ui.card().classes("w-full"):
@@ -469,80 +481,65 @@ def build_ui(
         on_error=_notify_error,
     )
 
+    @_report_handled_errors
     def toggle_aquarium(aquarium_id: int, active: bool) -> None:
-        try:
-            aquarium_service.set_active(aquarium_id, active)
-        except NotFoundError as error:
-            _notify_error(error)
-            return
+        aquarium_service.set_active(aquarium_id, active)
         refresh_all()
 
+    @_report_handled_errors
     def save_measurement(form: MeasurementForm) -> None:
-        try:
-            values = form.values
-            aquarium_id = current_aquarium_id()
-            note = values.note.strip() if values.note is not None else ""
-            record_service.record_measurement(
-                aquarium_id,
-                values.timestamp,
-                values.parameter_id,
-                values.value,
-                f"{values.parameter_name}: {note}" if note else None,
-            )
-        except (ValidationError, NotFoundError) as error:
-            _notify_error(error)
-            return
+        values = form.values
+        aquarium_id = current_aquarium_id()
+        note = values.note.strip() if values.note is not None else ""
+        record_service.record_measurement(
+            aquarium_id,
+            values.timestamp,
+            values.parameter_id,
+            values.value,
+            f"{values.parameter_name}: {note}" if note else None,
+        )
         form.reset_after_save()
         ui.notify(t("saved_measurement"), type="positive")
         refresh_all()
 
+    @_report_handled_errors
     def save_note(form: NoteForm) -> None:
-        try:
-            values = form.values
-            record_service.add_note(
-                current_aquarium_id(),
-                values.timestamp,
-                values.category,
-                values.content,
-            )
-        except (ValidationError, NotFoundError) as error:
-            _notify_error(error)
-            return
+        values = form.values
+        record_service.add_note(
+            current_aquarium_id(),
+            values.timestamp,
+            values.category,
+            values.content,
+        )
         form.reset_after_save()
         ui.notify(t("saved_note"), type="positive")
         refresh_all()
 
+    @_report_handled_errors
     def save_water_change(form: WaterChangeForm) -> None:
-        try:
-            values = form.values
-            record_service.add_water_change(
-                current_aquarium_id(),
-                values.timestamp,
-                values.source,
-                values.volume_liters,
-                values.description,
-            )
-        except (ValidationError, NotFoundError) as error:
-            _notify_error(error)
-            return
+        values = form.values
+        record_service.add_water_change(
+            current_aquarium_id(),
+            values.timestamp,
+            values.source,
+            values.volume_liters,
+            values.description,
+        )
         form.reset_after_save()
         ui.notify(t("saved_water_change"), type="positive")
         refresh_all()
 
+    @_report_handled_errors
     def save_fertilizer_application(form: FertilizerApplicationForm) -> None:
-        try:
-            values = form.values
-            notes = values.notes.strip() if values.notes is not None else ""
-            record_service.add_fertilizer_application(
-                current_aquarium_id(),
-                values.timestamp,
-                values.fertilizer_id,
-                values.actual_dose_ml,
-                f"{values.fertilizer_name}: {notes}" if notes else None,
-            )
-        except (ValidationError, NotFoundError) as error:
-            _notify_error(error)
-            return
+        values = form.values
+        notes = values.notes.strip() if values.notes is not None else ""
+        record_service.add_fertilizer_application(
+            current_aquarium_id(),
+            values.timestamp,
+            values.fertilizer_id,
+            values.actual_dose_ml,
+            f"{values.fertilizer_name}: {notes}" if notes else None,
+        )
         form.reset_after_save()
         ui.notify(t("saved_fertilizer_application"), type="positive")
         refresh_all()

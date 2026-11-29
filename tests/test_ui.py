@@ -278,6 +278,7 @@ def ui_assembly(monkeypatch: pytest.MonkeyPatch):
     aquarium_service = Mock()
     aquarium_service.dashboard.return_value = [dashboard_entry]
     aquarium_service.list_aquariums.return_value = [aquarium]
+    aquarium_service.get_aquarium.return_value = aquarium
     parameter_service = Mock()
     fertilizer_service = Mock()
     record_service = Mock()
@@ -472,7 +473,7 @@ def test_build_ui_reports_missing_selection_and_missing_aquarium(ui_assembly) ->
     )
 
     _click_button(fake_ui, "Open aquarium")
-    aquarium_service.list_aquariums.return_value = []
+    aquarium_service.get_aquarium.side_effect = NotFoundError("Aquarium not found.")
     _click_button(fake_ui, "Edit aquarium")
     assert fake_ui.notifications[-1] == (
         ("Aquarium not found.",),
