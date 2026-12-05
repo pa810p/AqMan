@@ -202,7 +202,7 @@ def build_ui(
             ui.button("🇬🇧", on_click=lambda: switch_language("en")).props("flat round").tooltip("English")
             ui.button("🇵🇱", on_click=lambda: switch_language("pl")).props("flat round").tooltip("Polski")
 
-    with ui.column().classes("w-full max-w-6xl mx-auto p-4"):
+    with ui.column().classes("w-full p-4"):
         with ui.tabs().classes("w-full") as tabs:
             dashboard_tab = ui.tab(t("tab_dashboard"))
             aquariums_tab = ui.tab(t("tab_aquariums"))

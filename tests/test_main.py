@@ -99,10 +99,11 @@ def test_native_dependency_validation_succeeds_when_dependencies_are_present(
 
 
 @pytest.mark.parametrize(
-    ("mode", "expected_native", "expected_window_size"),
+    ("mode", "expected_native", "expected_window_size", "interrupt"),
     [
-        ("browser", False, None),
-        ("native", True, (1280, 800)),
+        ("browser", False, None, False),
+        ("native", True, (1280, 800), False),
+        ("browser", False, None, True),
     ],
 )
 def test_main_wires_services_page_language_and_server_options(
@@ -110,6 +111,7 @@ def test_main_wires_services_page_language_and_server_options(
     mode: str,
     expected_native: bool,
     expected_window_size: tuple[int, int] | None,
+    interrupt: bool,
 ) -> None:
     log_directory = Path("controlled-data") / "logs"
     settings = SimpleNamespace(
@@ -132,7 +134,7 @@ def test_main_wires_services_page_language_and_server_options(
     configure_logging = Mock(return_value=logger)
     monkeypatch.setattr(app, "configure_logging", configure_logging)
     monkeypatch.setattr(app, "upgrade_database", Mock())
-    engine = object()
+    engine = Mock()
     session_factory = object()
     monkeypatch.setattr(app, "create_database_engine", Mock(return_value=engine))
     monkeypatch.setattr(
@@ -158,6 +160,8 @@ def test_main_wires_services_page_language_and_server_options(
     registered_pages: list[object] = []
     query_params = {"lang": "pl"}
     run = Mock()
+    if interrupt:
+        run.side_effect = KeyboardInterrupt
     fake_ui = SimpleNamespace(
         context=SimpleNamespace(
             client=SimpleNamespace(
@@ -212,3 +216,6 @@ def test_main_wires_services_page_language_and_server_options(
         reload=False,
         show=False,
     )
+    engine.dispose.assert_called_once_with()
+    if interrupt:
+        logger.info.assert_any_call("Shutdown requested by user.")

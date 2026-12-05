@@ -26,9 +26,15 @@ def _make_fertilizer(
         id=fertilizer_id,
         name=f"Fertilizer {fertilizer_id}",
         dose_ml_per_100l=10,
-        default_target_increase_ppm=default_target_increase_ppm,
         effects=effects
-        or [SimpleNamespace(parameter_id=1, ppm_per_dose=10, parameter=parameter)],
+        or [
+            SimpleNamespace(
+                parameter_id=1,
+                ppm_per_dose=10,
+                parameter=parameter,
+                default_target_increase_ppm=default_target_increase_ppm,
+            )
+        ],
     )
 
 
@@ -51,11 +57,13 @@ def test_actual_dose_updates_target_effect_preview_without_changing_inputs(
         parameter_id=1,
         ppm_per_dose=10,
         parameter=SimpleNamespace(name="NO3", unit="mg/L"),
+        default_target_increase_ppm=None,
     )
     other_effect = SimpleNamespace(
         parameter_id=2,
         ppm_per_dose=1.5,
         parameter=SimpleNamespace(name="PO4", unit="mg/L"),
+        default_target_increase_ppm=None,
     )
     fertilizer = _make_fertilizer(effects=[target_effect, other_effect])
     aquarium = SimpleNamespace(id=3, volume_liters=180 / 0.85)
@@ -89,12 +97,16 @@ def test_form_selects_fertilizers_and_exposes_valid_values(monkeypatch) -> None:
     fake_ui = install_ui(monkeypatch, form_module)
     install_datetime_picker(monkeypatch, form_module)
     parameter = SimpleNamespace(id=1, name="NO3", unit="mg/L")
-    effect = SimpleNamespace(parameter_id=1, ppm_per_dose=10, parameter=parameter)
+    effect = SimpleNamespace(
+        parameter_id=1,
+        ppm_per_dose=10,
+        parameter=parameter,
+        default_target_increase_ppm=7.5,
+    )
     fertilizer = SimpleNamespace(
         id=7,
         name="Nitrate",
         dose_ml_per_100l=10,
-        default_target_increase_ppm=7.5,
         effects=[effect],
     )
     aquarium = SimpleNamespace(id=3, volume_liters=100)
@@ -141,21 +153,32 @@ def test_selecting_fertilizer_loads_its_default_target(monkeypatch) -> None:
     install_ui(monkeypatch, form_module)
     install_datetime_picker(monkeypatch, form_module)
     parameter = SimpleNamespace(id=1, name="NO3", unit="mg/L")
-    effect = SimpleNamespace(parameter_id=1, ppm_per_dose=10, parameter=parameter)
     fertilizers = [
         SimpleNamespace(
             id=1,
             name="First",
             dose_ml_per_100l=10,
-            default_target_increase_ppm=4.5,
-            effects=[effect],
+            effects=[
+                SimpleNamespace(
+                    parameter_id=1,
+                    ppm_per_dose=10,
+                    parameter=parameter,
+                    default_target_increase_ppm=4.5,
+                )
+            ],
         ),
         SimpleNamespace(
             id=2,
             name="Second",
             dose_ml_per_100l=10,
-            default_target_increase_ppm=12,
-            effects=[effect],
+            effects=[
+                SimpleNamespace(
+                    parameter_id=1,
+                    ppm_per_dose=10,
+                    parameter=parameter,
+                    default_target_increase_ppm=12,
+                )
+            ],
         ),
     ]
     form = FertilizerApplicationForm(
@@ -171,6 +194,47 @@ def test_selecting_fertilizer_loads_its_default_target(monkeypatch) -> None:
     form._fertilizer.value = 2
 
     assert form._target_increase.value == 12
+
+
+def test_target_parameter_selects_its_own_default_increase(monkeypatch) -> None:
+    install_ui(monkeypatch, form_module)
+    install_datetime_picker(monkeypatch, form_module)
+    no3 = SimpleNamespace(id=1, name="NO3", unit="mg/L")
+    potassium = SimpleNamespace(id=2, name="K", unit="ppm")
+    fertilizer = SimpleNamespace(
+        id=1,
+        name="Multi",
+        dose_ml_per_100l=10,
+        effects=[
+            SimpleNamespace(
+                parameter_id=1,
+                ppm_per_dose=10,
+                parameter=no3,
+                default_target_increase_ppm=15,
+            ),
+            SimpleNamespace(
+                parameter_id=2,
+                ppm_per_dose=2,
+                parameter=potassium,
+                default_target_increase_ppm=5,
+            ),
+        ],
+    )
+    form = FertilizerApplicationForm(
+        SimpleNamespace(get_aquarium=lambda _aquarium_id: None),
+        lambda: 1,
+        "en",
+        lambda _: None,
+    )
+    form.set_fertilizers([fertilizer])
+
+    assert form._target_parameter.value == 1
+    assert form._target_increase.value == 15
+
+    form._target_parameter.value = 2
+    form._target_parameter.on_change(None)
+
+    assert form._target_increase.value == 5
 
 
 @pytest.mark.parametrize(

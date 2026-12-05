@@ -39,7 +39,8 @@ def test_fertilizer_crud_and_effects(fertilizer_services) -> None:
 
     assert fertilizer.name == "EasyLife Nitro"
     assert fertilizer.dose_ml_per_100l == 10
-    assert fertilizer.default_target_increase_ppm == 5
+    assert fertilizer.effects[0].default_target_increase_ppm == 5
+    assert fertilizer.effects[1].default_target_increase_ppm is None
     assert [
         (effect.parameter.name, effect.ppm_per_dose)
         for effect in fertilizer.effects
@@ -54,12 +55,12 @@ def test_fertilizer_crud_and_effects(fertilizer_services) -> None:
         "EasyLife Nitro Plus",
         12,
         [(potassium.id, 2.5)],
-        8.5,
+        [(potassium.id, 8.5)],
     )
 
     assert updated.name == "EasyLife Nitro Plus"
     assert updated.dose_ml_per_100l == 12
-    assert updated.default_target_increase_ppm == 8.5
+    assert updated.effects[0].default_target_increase_ppm == 8.5
     assert [(effect.parameter.name, effect.ppm_per_dose) for effect in updated.effects] == [
         ("K", 2.5)
     ]
@@ -70,7 +71,7 @@ def test_fertilizer_crud_and_effects(fertilizer_services) -> None:
         updated.dose_ml_per_100l,
         [(potassium.id, 2.5)],
     )
-    assert preserved.default_target_increase_ppm == 8.5
+    assert preserved.effects[0].default_target_increase_ppm == 8.5
 
     fertilizers.delete_fertilizer(fertilizer.id)
 
@@ -150,7 +151,7 @@ def test_fertilizer_rejects_invalid_default_target(
             "Invalid target",
             10,
             [(no3.id, 5)],
-            target,
+            [(no3.id, target)],
         )
 
 
@@ -169,5 +170,50 @@ def test_fertilizer_update_rejects_invalid_default_target(fertilizer_services) -
             fertilizer.name,
             fertilizer.dose_ml_per_100l,
             [(no3.id, 5)],
-            0,
+            [(no3.id, 0)],
+        )
+
+
+def test_fertilizer_default_targets_are_parameter_specific_and_removable(
+    fertilizer_services,
+) -> None:
+    fertilizers, parameters, _ = fertilizer_services
+    no3 = parameters.create_parameter("NO3", "mg/L", None)
+    potassium = parameters.create_parameter("K", "ppm", None)
+    fertilizer = fertilizers.create_fertilizer(
+        "Complete",
+        10,
+        [(no3.id, 10), (potassium.id, 2)],
+        [(no3.id, 15), (potassium.id, 5)],
+    )
+
+    assert [
+        (effect.parameter_id, effect.default_target_increase_ppm)
+        for effect in fertilizer.effects
+    ] == [(no3.id, 15), (potassium.id, 5)]
+
+    updated = fertilizers.update_fertilizer(
+        fertilizer.id,
+        fertilizer.name,
+        fertilizer.dose_ml_per_100l,
+        [(no3.id, 10), (potassium.id, 2)],
+        [(potassium.id, 7.5)],
+    )
+    assert [
+        (effect.parameter_id, effect.default_target_increase_ppm)
+        for effect in updated.effects
+    ] == [(no3.id, None), (potassium.id, 7.5)]
+
+
+def test_fertilizer_default_target_requires_existing_effect(fertilizer_services) -> None:
+    fertilizers, parameters, _ = fertilizer_services
+    no3 = parameters.create_parameter("NO3", "mg/L", None)
+    potassium = parameters.create_parameter("K", "ppm", None)
+
+    with pytest.raises(ValidationError, match="must reference fertilizer effects"):
+        fertilizers.create_fertilizer(
+            "Invalid target parameter",
+            10,
+            [(no3.id, 5)],
+            [(potassium.id, 5)],
         )

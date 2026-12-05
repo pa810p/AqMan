@@ -112,7 +112,7 @@ def test_measurement_session_data_migrates_to_direct_measurements(tmp_path: Path
     assert len(set(downgraded_measurements)) == 2
 
 
-def test_fertilizer_default_target_migration_backfills_existing_fertilizers(
+def test_fertilizer_default_target_pair_migration_backfills_existing_effects(
     tmp_path: Path,
 ) -> None:
     database_url = f"sqlite:///{tmp_path / 'fertilizer-default-target.sqlite3'}"
@@ -125,10 +125,31 @@ def test_fertilizer_default_target_migration_backfills_existing_fertilizers(
         connection.execute(
             text(
                 """
+                INSERT INTO parameters (id, name, unit, description)
+                VALUES (1, 'NO3', 'mg/L', 'Nitrate')
+                """
+            )
+        )
+        connection.execute(
+            text(
+                """
                 INSERT INTO fertilizers (name, dose_ml_per_100l)
                 VALUES ('Existing fertilizer', 10)
                 """
             )
+        )
+        fertilizer_id = connection.execute(
+            text("SELECT id FROM fertilizers WHERE name = 'Existing fertilizer'")
+        ).scalar_one()
+        connection.execute(
+            text(
+                """
+                INSERT INTO fertilizer_effects
+                    (fertilizer_id, parameter_id, ppm_per_dose)
+                VALUES (:fertilizer_id, 1, 10)
+                """
+            ),
+            {"fertilizer_id": fertilizer_id},
         )
     engine.dispose()
 
@@ -140,8 +161,10 @@ def test_fertilizer_default_target_migration_backfills_existing_fertilizers(
             text(
                 """
                 SELECT default_target_increase_ppm
-                FROM fertilizers
-                WHERE name = 'Existing fertilizer'
+                FROM fertilizer_effects
+                WHERE fertilizer_id = (
+                    SELECT id FROM fertilizers WHERE name = 'Existing fertilizer'
+                )
                 """
             )
         ).scalar_one()

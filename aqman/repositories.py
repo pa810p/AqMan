@@ -238,15 +238,19 @@ def add_fertilizer(
     *,
     name: str,
     dose_ml_per_100l: float,
-    default_target_increase_ppm: float,
     effects: list[tuple[int, float]],
+    default_targets: list[tuple[int, float]],
 ) -> Fertilizer:
+    default_targets_by_parameter = dict(default_targets)
     fertilizer = Fertilizer(
         name=name,
         dose_ml_per_100l=dose_ml_per_100l,
-        default_target_increase_ppm=default_target_increase_ppm,
         effects=[
-            FertilizerEffect(parameter_id=parameter_id, ppm_per_dose=ppm_per_dose)
+            FertilizerEffect(
+                parameter_id=parameter_id,
+                ppm_per_dose=ppm_per_dose,
+                default_target_increase_ppm=default_targets_by_parameter.get(parameter_id),
+            )
             for parameter_id, ppm_per_dose in effects
         ],
     )
@@ -261,15 +265,15 @@ def update_fertilizer(
     *,
     name: str,
     dose_ml_per_100l: float,
-    default_target_increase_ppm: float,
     effects: list[tuple[int, float]],
+    default_targets: list[tuple[int, float]],
 ) -> Fertilizer:
     fertilizer.name = name
     fertilizer.dose_ml_per_100l = dose_ml_per_100l
-    fertilizer.default_target_increase_ppm = default_target_increase_ppm
 
     effects_by_parameter = {effect.parameter_id: effect for effect in fertilizer.effects}
     requested_parameter_ids = {parameter_id for parameter_id, _ in effects}
+    default_targets_by_parameter = dict(default_targets)
     for parameter_id, effect in effects_by_parameter.items():
         if parameter_id not in requested_parameter_ids:
             fertilizer.effects.remove(effect)
@@ -281,10 +285,16 @@ def update_fertilizer(
                 FertilizerEffect(
                     parameter_id=parameter_id,
                     ppm_per_dose=ppm_per_dose,
+                    default_target_increase_ppm=default_targets_by_parameter.get(
+                        parameter_id
+                    ),
                 )
             )
         else:
             existing_effect.ppm_per_dose = ppm_per_dose
+            existing_effect.default_target_increase_ppm = (
+                default_targets_by_parameter.get(parameter_id)
+            )
 
     session.flush()
     return fertilizer

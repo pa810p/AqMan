@@ -95,15 +95,31 @@ def main() -> None:
         )
 
     logger.info("Starting NiceGUI server.")
-    ui.run(
-        native=args.mode == "native",
-        host=args.host,
-        port=port,
-        title="Aquarium Manager",
-        window_size=(1280, 800) if args.mode == "native" else None,
-        reload=False,
-        show=False,
-    )
+    native_mode = None
+    original_open_window = None
+    if args.mode == "native":
+        from nicegui.native import native_mode
+
+        from aqman.native_window import open_native_window
+
+        original_open_window = native_mode._open_window
+        native_mode._open_window = open_native_window
+    try:
+        ui.run(
+            native=args.mode == "native",
+            host=args.host,
+            port=port,
+            title="Aquarium Manager",
+            window_size=(1280, 800) if args.mode == "native" else None,
+            reload=False,
+            show=False,
+        )
+    except KeyboardInterrupt:
+        logger.info("Shutdown requested by user.")
+    finally:
+        if native_mode is not None and original_open_window is not None:
+            native_mode._open_window = original_open_window
+        engine.dispose()
 
 
 if __name__ == "__main__":

@@ -54,16 +54,17 @@ class ParameterCatalog(TranslatedComponent):
                         ui.label(parameter.unit).classes("text-body2")
                         if parameter.description:
                             ui.label(parameter.description).classes("text-body2")
-                    ui.button(
-                        icon="edit",
-                        on_click=lambda item=parameter: self.open_dialog(item),
-                    ).props("flat round").tooltip(self._t("edit_parameter"))
-                    ui.button(
-                        icon="delete",
-                        on_click=lambda parameter_id=parameter.id: self.confirm_delete(
-                            parameter_id
-                        ),
-                    ).props("flat round").tooltip(self._t("delete_parameter"))
+                    with ui.row().classes("items-center"):
+                        ui.button(
+                            icon="edit",
+                            on_click=lambda item=parameter: self.open_dialog(item),
+                        ).props("flat round").tooltip(self._t("edit_parameter"))
+                        ui.button(
+                            icon="delete",
+                            on_click=lambda parameter_id=parameter.id: self.confirm_delete(
+                                parameter_id
+                            ),
+                        ).props("flat round").tooltip(self._t("delete_parameter"))
                 ui.separator()
 
     def open_dialog(self, parameter: Parameter | None = None) -> None:

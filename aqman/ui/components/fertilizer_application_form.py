@@ -103,7 +103,7 @@ class FertilizerApplicationForm(TranslatedComponent):
 
         self._fertilizer.on_value_change(lambda _: self._apply_selected_fertilizer())
         self._target_parameter.on_value_change(
-            lambda _: self._refresh_recommendation()
+            lambda _: self._apply_target_parameter_default()
         )
         self._target_increase.on_value_change(
             lambda _: self._refresh_recommendation()
@@ -157,14 +157,15 @@ class FertilizerApplicationForm(TranslatedComponent):
         self._datetime.set_to_now()
 
     def _apply_selected_fertilizer(self) -> None:
-        fertilizer = self._selected_fertilizer()
-        if fertilizer is not None:
-            self._target_increase.value = fertilizer.default_target_increase_ppm
-            self._target_increase.update()
-        self._refresh_target_parameter_options()
+        self._refresh_target_parameter_options(prefer_default_target=True)
+        self._apply_target_parameter_default()
         self._refresh_recommendation()
 
-    def _refresh_target_parameter_options(self) -> None:
+    def _refresh_target_parameter_options(
+        self,
+        *,
+        prefer_default_target: bool = False,
+    ) -> None:
         fertilizer = self._selected_fertilizer()
         effect_options = (
             {
@@ -177,11 +178,42 @@ class FertilizerApplicationForm(TranslatedComponent):
             else {}
         )
         self._target_parameter.options = effect_options
-        self._target_parameter.value = retain_or_first_option(
-            self._target_parameter.value,
-            effect_options,
+        preferred_parameter_id = (
+            next(
+                (
+                    effect.parameter_id
+                    for effect in fertilizer.effects
+                    if effect.default_target_increase_ppm is not None
+                ),
+                None,
+            )
+            if prefer_default_target and fertilizer is not None
+            else None
         )
+        if preferred_parameter_id in effect_options:
+            self._target_parameter.value = preferred_parameter_id
+        else:
+            self._target_parameter.value = retain_or_first_option(
+                self._target_parameter.value,
+                effect_options,
+            )
         self._target_parameter.update()
+
+    def _apply_target_parameter_default(self) -> None:
+        fertilizer = self._selected_fertilizer()
+        effect = (
+            self._selected_target_effect(fertilizer)
+            if fertilizer is not None
+            else None
+        )
+        self._target_increase.value = (
+            effect.default_target_increase_ppm
+            if effect is not None
+            and effect.default_target_increase_ppm is not None
+            else DEFAULT_TARGET_INCREASE_PPM
+        )
+        self._target_increase.update()
+        self._refresh_recommendation()
 
     def _selected_fertilizer_id(self) -> int | None:
         return _as_id(self._fertilizer.value)

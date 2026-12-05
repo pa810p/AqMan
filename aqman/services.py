@@ -395,23 +395,28 @@ class FertilizerService:
         name: str,
         dose_ml_per_100l: float,
         effects: Sequence[tuple[int, float]],
-        default_target_increase_ppm: float = DEFAULT_TARGET_INCREASE_PPM,
+        default_targets: Sequence[tuple[int, float]] | None = None,
     ) -> Fertilizer:
         clean_name = _required_text(name, "Fertilizer name", MAX_FERTILIZER_NAME_LENGTH)
         dose = _positive_number(dose_ml_per_100l, "Base dose")
-        default_target = _positive_number(
-            default_target_increase_ppm,
-            "Default target increase",
-        )
         with self._session_factory.begin() as session:
             self._validate_unique_name(session, clean_name)
             clean_effects = self._validate_effects(session, effects)
+            clean_default_targets = (
+                [(clean_effects[0][0], DEFAULT_TARGET_INCREASE_PPM)]
+                if default_targets is None
+                else self._validate_default_targets(
+                    session,
+                    default_targets,
+                    {parameter_id for parameter_id, _ in clean_effects},
+                )
+            )
             fertilizer = repositories.add_fertilizer(
                 session,
                 name=clean_name,
                 dose_ml_per_100l=dose,
-                default_target_increase_ppm=default_target,
                 effects=clean_effects,
+                default_targets=clean_default_targets,
             )
             fertilizer = _found(
                 repositories.get_fertilizer(session, fertilizer.id),
@@ -426,7 +431,7 @@ class FertilizerService:
         name: str,
         dose_ml_per_100l: float,
         effects: Sequence[tuple[int, float]],
-        default_target_increase_ppm: float | None = None,
+        default_targets: Sequence[tuple[int, float]] | None = None,
     ) -> Fertilizer:
         clean_name = _required_text(name, "Fertilizer name", MAX_FERTILIZER_NAME_LENGTH)
         dose = _positive_number(dose_ml_per_100l, "Base dose")
@@ -435,23 +440,30 @@ class FertilizerService:
                 repositories.get_fertilizer(session, fertilizer_id),
                 "Fertilizer not found.",
             )
-            default_target = (
-                fertilizer.default_target_increase_ppm
-                if default_target_increase_ppm is None
-                else _positive_number(
-                    default_target_increase_ppm,
-                    "Default target increase",
+            clean_effects = self._validate_effects(session, effects)
+            clean_default_targets = (
+                [
+                    (effect.parameter_id, effect.default_target_increase_ppm)
+                    for effect in fertilizer.effects
+                    if effect.default_target_increase_ppm is not None
+                    and effect.parameter_id
+                    in {parameter_id for parameter_id, _ in clean_effects}
+                ]
+                if default_targets is None
+                else self._validate_default_targets(
+                    session,
+                    default_targets,
+                    {parameter_id for parameter_id, _ in clean_effects},
                 )
             )
             self._validate_unique_name(session, clean_name, exclude_id=fertilizer_id)
-            clean_effects = self._validate_effects(session, effects)
             fertilizer = repositories.update_fertilizer(
                 session,
                 fertilizer,
                 name=clean_name,
                 dose_ml_per_100l=dose,
-                default_target_increase_ppm=default_target,
                 effects=clean_effects,
+                default_targets=clean_default_targets,
             )
             fertilizer = _found(
                 repositories.get_fertilizer(session, fertilizer.id),
@@ -523,6 +535,40 @@ class FertilizerService:
             seen_compounds.add(compound)
 
         return normalized_effects
+
+    def _validate_default_targets(
+        self,
+        session: Session,
+        default_targets: Sequence[tuple[int, float]],
+        effect_parameter_ids: set[int],
+    ) -> list[tuple[int, float]]:
+        normalized_targets: list[tuple[int, float]] = []
+        seen_parameter_ids: set[int] = set()
+        for parameter_id, target_increase in default_targets:
+            if not isinstance(parameter_id, int) or isinstance(parameter_id, bool):
+                raise ValidationError(
+                    "Select a water parameter for every fertilizer default target."
+                )
+            if parameter_id <= 0 or parameter_id not in effect_parameter_ids:
+                raise ValidationError(
+                    "Fertilizer default targets must reference fertilizer effects."
+                )
+            if parameter_id in seen_parameter_ids:
+                raise ValidationError(
+                    "A fertilizer cannot have duplicate default targets for a parameter."
+                )
+            seen_parameter_ids.add(parameter_id)
+            normalized_targets.append(
+                (
+                    parameter_id,
+                    _positive_number(target_increase, "Default target increase"),
+                )
+            )
+
+        parameters = repositories.get_parameters_by_ids(session, seen_parameter_ids)
+        if len(parameters) != len(seen_parameter_ids):
+            raise ValidationError("A selected water parameter was not found.")
+        return normalized_targets
 
 
 class RecordService:
