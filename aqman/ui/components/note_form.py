@@ -13,7 +13,6 @@ from aqman.ui.components.date_time_picker import DateTimePicker
 @dataclass(frozen=True)
 class NoteValues:
     timestamp: datetime
-    category: str | None
     content: str
 
 
@@ -33,9 +32,6 @@ class NoteForm(TranslatedComponent):
                 self._t("date_time"),
                 show_time=show_time,
             )
-            self._category = ui.input(
-                self._t("optional_category")
-            ).classes("w-full")
             self._content = ui.textarea(self._t("note_content")).classes("w-full")
             ui.button(
                 self._t("save_note"),
@@ -47,12 +43,10 @@ class NoteForm(TranslatedComponent):
     def values(self) -> NoteValues:
         return NoteValues(
             timestamp=self._datetime.value,
-            category=self._category.value,
             content=self._content.value or "",
         )
 
     def reset_after_save(self) -> None:
-        self._category.value = ""
         self._content.value = ""
         self._datetime.set_to_now()
 

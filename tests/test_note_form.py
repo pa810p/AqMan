@@ -8,11 +8,12 @@ def test_note_form_values_save_callback_and_reset(monkeypatch):
     install_datetime_picker(monkeypatch, note_form_module)
     saved = []
     form = NoteForm("en", saved.append, show_time=False)
-    form._category.value = "maintenance"
+    assert all(
+        control.label != form._t("optional_category") for control in fake_ui.controls
+    )
     form._content.value = "Cleaned the filter"
 
     values = form.values
-    assert values.category == "maintenance"
     assert values.content == "Cleaned the filter"
     assert values.timestamp == form._datetime.value
     fake_ui.by_label(form._t("save_note")).on_click()
@@ -20,10 +21,8 @@ def test_note_form_values_save_callback_and_reset(monkeypatch):
 
     form._content.value = None
     assert form.values.content == ""
-    form._category.value = "maintenance"
     form._content.value = "Cleaned the filter"
     form.reset_after_save()
-    assert form._category.value == ""
     assert form._content.value == ""
     assert form._datetime.value.tzinfo is not None
 

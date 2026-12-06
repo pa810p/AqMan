@@ -19,7 +19,6 @@ class MeasurementValues:
     parameter_id: int
     parameter_name: str
     value: float
-    note: str | None
 
 
 class MeasurementForm(TranslatedComponent):
@@ -44,7 +43,6 @@ class MeasurementForm(TranslatedComponent):
                 label=self._t("parameter"),
             ).classes("w-full")
             self._value = ui.number(self._t("value")).classes("w-full")
-            self._note = ui.input(self._t("optional_note")).classes("w-full")
             ui.button(
                 self._t("save_measurement"),
                 icon="save",
@@ -69,7 +67,6 @@ class MeasurementForm(TranslatedComponent):
             parameter_id=parameter_id,
             parameter_name=parameter_name,
             value=value,
-            note=self._note.value,
         )
 
     def set_parameters(self, parameters: list[Parameter]) -> None:
@@ -89,7 +86,6 @@ class MeasurementForm(TranslatedComponent):
 
     def reset_after_save(self) -> None:
         self._value.value = None
-        self._note.value = ""
         self.refresh_datetime()
 
     def refresh_datetime(self) -> None:

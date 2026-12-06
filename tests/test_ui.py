@@ -370,7 +370,6 @@ def test_build_ui_callbacks_navigate_select_and_save_records(ui_assembly) -> Non
         parameter_id=3,
         parameter_name="pH",
         value=8.2,
-        note="morning",
     )
     measurement.kwargs["on_save"](measurement)
     record_service.record_measurement.assert_called_once_with(
@@ -378,21 +377,20 @@ def test_build_ui_callbacks_navigate_select_and_save_records(ui_assembly) -> Non
         timestamp,
         3,
         8.2,
-        "pH: morning",
+        None,
     )
     assert measurement.reset_calls == 1
 
     note = instances["NoteForm"][0]
     note.values = SimpleNamespace(
         timestamp=timestamp,
-        category="maintenance",
         content="Cleaned filter",
     )
     note.kwargs["on_save"](note)
     record_service.add_note.assert_called_once_with(
         aquarium.id,
         timestamp,
-        "maintenance",
+        None,
         "Cleaned filter",
     )
 

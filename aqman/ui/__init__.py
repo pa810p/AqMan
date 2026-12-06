@@ -490,13 +490,12 @@ def build_ui(
     def save_measurement(form: MeasurementForm) -> None:
         values = form.values
         aquarium_id = current_aquarium_id()
-        note = values.note.strip() if values.note is not None else ""
         record_service.record_measurement(
             aquarium_id,
             values.timestamp,
             values.parameter_id,
             values.value,
-            f"{values.parameter_name}: {note}" if note else None,
+            None,
         )
         form.reset_after_save()
         ui.notify(t("saved_measurement"), type="positive")
@@ -508,7 +507,7 @@ def build_ui(
         record_service.add_note(
             current_aquarium_id(),
             values.timestamp,
-            values.category,
+            None,
             values.content,
         )
         form.reset_after_save()
