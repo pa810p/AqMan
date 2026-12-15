@@ -115,7 +115,7 @@ def test_note_dialog_deletes_after_confirmation_and_reports_errors(monkeypatch):
 def test_measurement_invalid_parameter_save_and_delete_paths(monkeypatch):
     fake_ui, dialogs, records, parameters, _, saved, errors = build_dialogs(monkeypatch)
     measurement = SimpleNamespace(
-        id=9, timestamp=TIMESTAMP, parameter_id=2, value=6.5, note=None
+        id=9, timestamp=TIMESTAMP, parameter_id=2, value=6.5
     )
     records.get_measurement.return_value = measurement
     parameters.list_parameters.return_value = [
@@ -124,6 +124,9 @@ def test_measurement_invalid_parameter_save_and_delete_paths(monkeypatch):
 
     dialogs.open_measurement(9)
     assert fake_ui.by_label(dialogs._t("parameter")).options == {2: "NO3 (mg/L)"}
+    assert all(
+        control.label != dialogs._t("optional_note") for control in fake_ui.controls
+    )
     assert (
         fake_ui.by_label(dialogs._t("delete_measurement")).props_value
         == "color=negative flat"
@@ -145,9 +148,7 @@ def test_measurement_invalid_parameter_save_and_delete_paths(monkeypatch):
 
     fake_ui.by_label(dialogs._t("parameter")).value = "2"
     fake_ui.by_label(dialogs._t("save")).on_click()
-    records.update_measurement.assert_called_once_with(
-        23, 9, TIMESTAMP, 2, 6.5, ""
-    )
+    records.update_measurement.assert_called_once_with(23, 9, TIMESTAMP, 2, 6.5)
     assert saved == [True]
     assert fake_ui.dialogs[0].closed
 

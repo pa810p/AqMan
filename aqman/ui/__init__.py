@@ -495,7 +495,6 @@ def build_ui(
             values.timestamp,
             values.parameter_id,
             values.value,
-            None,
         )
         form.reset_after_save()
         ui.notify(t("saved_measurement"), type="positive")

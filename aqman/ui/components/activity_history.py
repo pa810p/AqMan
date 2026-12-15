@@ -197,16 +197,6 @@ class ActivityHistory(TranslatedComponent):
         ]
         note_links.extend(
             {
-                "id": f"measurement-{measurement.id}",
-                "preview": self._note_preview(measurement.note),
-                "content": measurement.note,
-            }
-            for measurements in day.measurements.values()
-            for measurement in measurements
-            if measurement.note
-        )
-        note_links.extend(
-            {
                 "id": f"fertilizer-application-{application.id}",
                 "preview": self._note_preview(application.notes),
                 "content": application.notes,
@@ -299,12 +289,6 @@ class ActivityHistory(TranslatedComponent):
                 entries.append(f"{fertilizer_name}={doses}")
 
         note_contents = [note.content for note in day.notes if note.content.strip()]
-        note_contents.extend(
-            measurement.note
-            for measurements in day.measurements.values()
-            for measurement in measurements
-            if measurement.note and measurement.note.strip()
-        )
         note_contents.extend(
             application.notes
             for application in day.fertilizer_applications

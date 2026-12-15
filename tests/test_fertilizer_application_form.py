@@ -27,7 +27,8 @@ def _make_fertilizer(
         name=f"Fertilizer {fertilizer_id}",
         dose_ml_per_100l=10,
         effects=effects
-        or [
+        if effects is not None
+        else [
             SimpleNamespace(
                 parameter_id=1,
                 ppm_per_dose=10,
@@ -147,6 +148,20 @@ def test_form_selects_fertilizers_and_exposes_valid_values(monkeypatch) -> None:
     assert form._actual_dose.value is None
     assert form._target_effect_preview.text == "—"
     assert form._other_effects.text == form._t("fertilizer_effects_unavailable")
+
+
+def test_fertilizer_without_effects_can_be_dosed_manually(monkeypatch) -> None:
+    form = _make_form(monkeypatch)
+    fertilizer = _make_fertilizer(effects=[])
+    form.set_fertilizers([fertilizer])
+
+    assert form._target_parameter.options == {}
+    assert form._recommended_dose.text == form._t("fertilizer_dose_unavailable")
+
+    form._actual_dose.value = 10
+
+    assert form.values.actual_dose_ml == 10
+    assert form.values.fertilizer_name == fertilizer.name
 
 
 def test_selecting_fertilizer_loads_its_default_target(monkeypatch) -> None:

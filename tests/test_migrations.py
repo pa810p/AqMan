@@ -73,7 +73,7 @@ def test_measurement_session_data_migrates_to_direct_measurements(tmp_path: Path
         measurements = connection.execute(
             text(
                 """
-                SELECT aquarium_id, timestamp, parameter_id, value, note
+                SELECT aquarium_id, timestamp, parameter_id, value
                 FROM measurements
                 ORDER BY id
                 """
@@ -88,13 +88,14 @@ def test_measurement_session_data_migrates_to_direct_measurements(tmp_path: Path
     assert application_foreign_keys[("fertilizer_id",)]["ondelete"] == "RESTRICT"
     assert {"aquarium_id", "timestamp"} <= measurement_columns
     assert "session_id" not in measurement_columns
+    assert "note" not in measurement_columns
     assert [row[0] for row in measurements] == [1, 1]
     assert all(row[1].startswith("2026-10-30 10:00:00") for row in measurements)
-    assert [(row[2], row[3], row[4]) for row in measurements] == [
-        (1, 7.1, "First reading"),
-        (2, 12.5, None),
+    assert [(row[2], row[3]) for row in measurements] == [
+        (1, 7.1),
+        (2, 12.5),
     ]
-    assert notes == ["Shared note"]
+    assert notes == ["Shared note", "First reading"]
 
     command.downgrade(config, "0002_aquarium_thumbnail")
 

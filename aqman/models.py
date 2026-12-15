@@ -204,7 +204,6 @@ class Measurement(Base):
     timestamp: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
     parameter_id: Mapped[int] = mapped_column(ForeignKey("parameters.id"), nullable=False)
     value: Mapped[float] = mapped_column(Float, nullable=False)
-    note: Mapped[str | None] = mapped_column(Text)
 
     aquarium: Mapped[Aquarium] = relationship(back_populates="measurements")
     parameter: Mapped[Parameter] = relationship(back_populates="measurements")

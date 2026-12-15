@@ -377,7 +377,6 @@ def test_build_ui_callbacks_navigate_select_and_save_records(ui_assembly) -> Non
         timestamp,
         3,
         8.2,
-        None,
     )
     assert measurement.reset_calls == 1
 

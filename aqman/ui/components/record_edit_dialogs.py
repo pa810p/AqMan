@@ -149,10 +149,6 @@ class RecordEditDialogs(TranslatedComponent):
                 self._t("value"),
                 value=measurement.value,
             ).classes("w-full")
-            note_input = ui.input(
-                self._t("optional_note"),
-                value=measurement.note or "",
-            ).classes("w-full")
 
             def save() -> None:
                 try:
@@ -166,7 +162,6 @@ class RecordEditDialogs(TranslatedComponent):
                         measurement_datetime.value,
                         parameter_id,
                         value_input.value,
-                        note_input.value,
                     )
                 except (ValidationError, NotFoundError) as error:
                     self._on_error(error)

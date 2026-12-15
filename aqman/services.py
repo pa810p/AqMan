@@ -403,7 +403,11 @@ class FertilizerService:
             self._validate_unique_name(session, clean_name)
             clean_effects = self._validate_effects(session, effects)
             clean_default_targets = (
-                [(clean_effects[0][0], DEFAULT_TARGET_INCREASE_PPM)]
+                (
+                    [(clean_effects[0][0], DEFAULT_TARGET_INCREASE_PPM)]
+                    if clean_effects
+                    else []
+                )
                 if default_targets is None
                 else self._validate_default_targets(
                     session,
@@ -503,9 +507,6 @@ class FertilizerService:
         session: Session,
         effects: Sequence[tuple[int, float]],
     ) -> list[tuple[int, float]]:
-        if not effects:
-            raise ValidationError("At least one fertilizer effect is required.")
-
         normalized_effects: list[tuple[int, float]] = []
         seen_parameter_ids: set[int] = set()
         for parameter_id, ppm_per_dose in effects:
@@ -778,11 +779,9 @@ class RecordService:
         timestamp: datetime,
         parameter_id: int,
         value: float,
-        note: str | None,
     ) -> Measurement:
         clean_timestamp = _utc_datetime(timestamp)
         clean_value = _finite_number(value, "Measurement value")
-        clean_note = _clean_optional_text(note)
         with self._session_factory.begin() as session:
             _require_aquarium(session, aquarium_id)
             _found(
@@ -795,7 +794,6 @@ class RecordService:
                 timestamp=clean_timestamp,
                 parameter_id=parameter_id,
                 value=clean_value,
-                note=clean_note,
             )
         logger.info(
             "Recorded measurement id=%s aquarium_id=%s parameter_id=%s",
@@ -812,11 +810,9 @@ class RecordService:
         timestamp: datetime,
         parameter_id: int,
         value: float,
-        note: str | None,
     ) -> Measurement:
         clean_timestamp = _utc_datetime(timestamp)
         clean_value = _finite_number(value, "Measurement value")
-        clean_note = _clean_optional_text(note)
         with self._session_factory.begin() as session:
             _require_aquarium(session, aquarium_id)
             measurement = _require_measurement(session, aquarium_id, measurement_id)
@@ -827,7 +823,6 @@ class RecordService:
             measurement.timestamp = clean_timestamp
             measurement.parameter = parameter
             measurement.value = clean_value
-            measurement.note = clean_note
             session.flush()
         logger.info(
             "Updated measurement id=%s aquarium_id=%s parameter_id=%s",

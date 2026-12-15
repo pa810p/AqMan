@@ -307,14 +307,12 @@ def add_measurement(
     timestamp: datetime,
     parameter_id: int,
     value: float,
-    note: str | None,
 ) -> Measurement:
     measurement = Measurement(
         aquarium_id=aquarium_id,
         timestamp=timestamp,
         parameter_id=parameter_id,
         value=value,
-        note=note,
     )
     session.add(measurement)
     session.flush()

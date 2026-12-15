@@ -102,11 +102,16 @@ def test_fertilizer_names_are_unique_case_insensitively(fertilizer_services) -> 
         fertilizers.create_fertilizer("  easylife NITRO ", 12, [(no3.id, 6)])
 
 
-def test_fertilizer_effects_require_supported_unique_compounds(fertilizer_services) -> None:
+def test_fertilizer_effects_are_optional_and_require_supported_unique_compounds(
+    fertilizer_services,
+) -> None:
     fertilizers, parameters, _ = fertilizer_services
     no3_mg = parameters.create_parameter("NO3", "mg/L", None)
     no3_ppm = parameters.create_parameter("no3", "ppm", None)
     ph = parameters.create_parameter("pH", "pH", None)
+
+    fertilizer = fertilizers.create_fertilizer("EasyLife Carbo", 10, [])
+    assert fertilizer.effects == []
 
     with pytest.raises(ValidationError, match="multiple effects for the same compound"):
         fertilizers.create_fertilizer(
@@ -118,8 +123,26 @@ def test_fertilizer_effects_require_supported_unique_compounds(fertilizer_servic
         fertilizers.create_fertilizer("pH fertilizer", 10, [(ph.id, 1)])
     with pytest.raises(ValidationError, match="duplicate effects"):
         fertilizers.create_fertilizer("Repeated", 10, [(no3_mg.id, 5), (no3_mg.id, 6)])
-    with pytest.raises(ValidationError, match="At least one fertilizer effect"):
-        fertilizers.create_fertilizer("No effects", 10, [])
+
+
+def test_fertilizer_update_can_remove_all_effects(fertilizer_services) -> None:
+    fertilizers, parameters, _ = fertilizer_services
+    no3 = parameters.create_parameter("NO3", "ppm", None)
+    fertilizer = fertilizers.create_fertilizer(
+        "Nitrate",
+        10,
+        [(no3.id, 5)],
+        [(no3.id, 7)],
+    )
+
+    updated = fertilizers.update_fertilizer(
+        fertilizer.id,
+        fertilizer.name,
+        fertilizer.dose_ml_per_100l,
+        [],
+    )
+
+    assert updated.effects == []
 
 
 @pytest.mark.parametrize(

@@ -123,8 +123,7 @@ def test_create_dialog_adds_removes_and_saves_effect_rows(monkeypatch):
         for control in fake_ui.buttons()
         if control.kwargs.get("icon") == "close"
     )
-    assert not only_row_remove.enabled
-    only_row_remove.on_click()
+    assert only_row_remove.enabled
     first_parameter = parameter_inputs[0]
     first_parameter.value = 1
     first_parameter.on_change(None)
@@ -150,7 +149,7 @@ def test_create_dialog_adds_removes_and_saves_effect_rows(monkeypatch):
     ]
     assert all(button.enabled for button in remove_buttons)
     remove_buttons[0].on_click()
-    assert sum(button.enabled for button in remove_buttons) == 1
+    assert remove_buttons[1].enabled
 
     remaining_parameter = [
         control
@@ -223,9 +222,15 @@ def test_create_dialog_shows_empty_parameter_state(monkeypatch):
     assert fake_ui.by_label(catalog._t("no_fertilizer_parameters"))
     fake_ui.by_label(catalog._t("fertilizer_name")).value = "Empty"
     fake_ui.by_label(catalog._t("fertilizer_dose")).value = 5
+    next(
+        button
+        for button in fake_ui.buttons()
+        if button.kwargs.get("icon") == "close"
+    ).on_click()
     fake_ui.by_label(catalog._t("save")).on_click()
-    assert isinstance(errors[0], ValidationError)
-    assert saved == []
+    assert service.created == [("Empty", 5.0, [], [])]
+    assert errors == []
+    assert saved == [True]
 
 
 def test_create_dialog_rejects_default_target_without_an_increase(monkeypatch):

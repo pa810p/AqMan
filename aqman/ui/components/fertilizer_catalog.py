@@ -189,13 +189,10 @@ class FertilizerCatalog(TranslatedComponent):
 
             def update_remove_buttons() -> None:
                 for _, _, _, remove_button in effect_rows:
-                    if len(effect_rows) == 1:
-                        remove_button.disable()
-                    else:
-                        remove_button.enable()
+                    remove_button.enable()
 
             def remove_effect_row(row_to_remove) -> None:
-                if len(effect_rows) <= 1:
+                if not any(row[0] is row_to_remove for row in effect_rows):
                     return
                 row_to_remove.delete()
                 effect_rows[:] = [
@@ -340,6 +337,8 @@ class FertilizerCatalog(TranslatedComponent):
                     effects: list[tuple[int, float]] = []
                     for _, parameter_input, ppm_input, _ in effect_rows:
                         parameter_id = parameter_id_for(parameter_input.value)
+                        if parameter_id is None and ppm_input.value is None:
+                            continue
                         if parameter_id is None:
                             raise ValidationError(
                                 "Select a water parameter for every fertilizer effect."
@@ -347,10 +346,6 @@ class FertilizerCatalog(TranslatedComponent):
                         if ppm_input.value is None:
                             raise ValidationError("Fertilizer effect must be a number.")
                         effects.append((parameter_id, float(ppm_input.value)))
-                    if not effects:
-                        raise ValidationError(
-                            "At least one fertilizer effect is required."
-                        )
                     default_targets: list[tuple[int, float]] = []
                     for _, parameter_input, target_input, _ in default_target_rows:
                         parameter_id = parameter_id_for(parameter_input.value)

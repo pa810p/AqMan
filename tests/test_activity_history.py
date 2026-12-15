@@ -282,7 +282,6 @@ def test_refresh_renders_daily_rows_slots_and_edit_handlers(monkeypatch) -> None
         timestamp=datetime(2026, 10, 30, 12, tzinfo=timezone.utc),
         parameter_id=5,
         value=7.25,
-        note="stable water after the change",
         parameter=parameter,
     )
     note = Note(
@@ -290,6 +289,12 @@ def test_refresh_renders_daily_rows_slots_and_edit_handlers(monkeypatch) -> None
         aquarium_id=3,
         timestamp=datetime(2026, 10, 30, 13, tzinfo=timezone.utc),
         content="Observed new growth",
+    )
+    migrated_note = Note(
+        id=15,
+        aquarium_id=3,
+        timestamp=datetime(2026, 10, 30, 12, tzinfo=timezone.utc),
+        content="stable water after the change",
     )
     water_change = WaterChange(
         id=13,
@@ -312,7 +317,7 @@ def test_refresh_renders_daily_rows_slots_and_edit_handlers(monkeypatch) -> None
         day=date(2026, 10, 30),
         measurements={5: (measurement,)},
         water_changes=(water_change,),
-        notes=(note,),
+        notes=(note, migrated_note),
         fertilizer_applications=(application,),
     )
     history, service, _, _ = _make_history(daily_history=[day])
@@ -333,7 +338,7 @@ def test_refresh_renders_daily_rows_slots_and_edit_handlers(monkeypatch) -> None
     )
     assert {link["id"] for link in table.rows[0]["notes"]} == {
         "note-12",
-        "measurement-11",
+        "note-15",
         "fertilizer-application-14",
     }
     assert set(table.slots) == {
