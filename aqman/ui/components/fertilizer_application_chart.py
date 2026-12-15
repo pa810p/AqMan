@@ -6,7 +6,7 @@ from nicegui import ui
 
 from aqman.models import FertilizerApplication
 from aqman.services import RecordService
-from aqman.translations import translate
+from aqman.ui.components.translated_component import TranslatedComponent
 from aqman.ui.components.chart_axis import (
     format_tooltip_datetime,
     x_axis_date_format,
@@ -125,7 +125,7 @@ def _same_day_same_dose_offsets(
     return offsets
 
 
-class FertilizerApplicationChart:
+class FertilizerApplicationChart(TranslatedComponent):
     def __init__(
         self,
         record_service: RecordService,
@@ -176,6 +176,3 @@ class FertilizerApplicationChart:
         self._chart.options.clear()
         self._chart.options.update(options)
         self._chart.update()
-
-    def _t(self, key: str) -> str:
-        return translate(self._language, key)

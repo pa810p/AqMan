@@ -6,7 +6,7 @@ from nicegui import ui
 
 from aqman.models import Measurement, Parameter
 from aqman.services import RecordService, ValidationError
-from aqman.translations import translate
+from aqman.ui.components.translated_component import TranslatedComponent
 from aqman.ui.components.chart_axis import (
     format_tooltip_datetime,
     x_axis_date_format,
@@ -78,7 +78,7 @@ def _measurement_chart_options(
     }
 
 
-class MeasurementChart:
+class MeasurementChart(TranslatedComponent):
     def __init__(
         self,
         record_service: RecordService,
@@ -174,6 +174,3 @@ class MeasurementChart:
         self._chart.options.clear()
         self._chart.options.update(options)
         self._chart.update()
-
-    def _t(self, key: str) -> str:
-        return translate(self._language, key)

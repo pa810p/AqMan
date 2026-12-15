@@ -5,13 +5,19 @@ from pathlib import Path
 
 from sqlalchemy.engine import URL
 
-_DEFAULT_CONFIG = """[server]
-port = 8080
+DEFAULT_PORT = 8080
+MIN_PORT = 1
+MAX_PORT = 65535
+DEFAULT_ACTIVITY_HISTORY_PAGE_SIZE = 10
+DEFAULT_ACTIVITY_HISTORY_RANGE_DAYS = 365
+PORT_RANGE_MESSAGE = "{source} must be an integer between 1 and 65535."
+_DEFAULT_CONFIG = f"""[server]
+port = {DEFAULT_PORT}
 
 [ui]
 show_time_in_datetime_picker = false
-activity_history_page_size = 10
-activity_history_range_days = 365
+activity_history_page_size = {DEFAULT_ACTIVITY_HISTORY_PAGE_SIZE}
+activity_history_range_days = {DEFAULT_ACTIVITY_HISTORY_RANGE_DAYS}
 """
 
 
@@ -107,7 +113,10 @@ def _load_configuration(config_file: Path) -> tuple[bool, int, int, int]:
         raise ValueError(
             f"ui.show_time_in_datetime_picker in {config_file} must be true or false."
         )
-    activity_history_page_size = ui_settings.get("activity_history_page_size", 10)
+    activity_history_page_size = ui_settings.get(
+        "activity_history_page_size",
+        DEFAULT_ACTIVITY_HISTORY_PAGE_SIZE,
+    )
     if (
         isinstance(activity_history_page_size, bool)
         or not isinstance(activity_history_page_size, int)
@@ -116,7 +125,10 @@ def _load_configuration(config_file: Path) -> tuple[bool, int, int, int]:
         raise ValueError(
             f"ui.activity_history_page_size in {config_file} must be a positive integer."
         )
-    activity_history_range_days = ui_settings.get("activity_history_range_days", 365)
+    activity_history_range_days = ui_settings.get(
+        "activity_history_range_days",
+        DEFAULT_ACTIVITY_HISTORY_RANGE_DAYS,
+    )
     if (
         isinstance(activity_history_range_days, bool)
         or not isinstance(activity_history_range_days, int)
@@ -127,7 +139,7 @@ def _load_configuration(config_file: Path) -> tuple[bool, int, int, int]:
         )
 
     port = _validate_port(
-        server_settings.get("port", 8080),
+        server_settings.get("port", DEFAULT_PORT),
         f"server.port in {config_file}",
     )
     environment_port = os.environ.get("AQMAN_PORT")
@@ -135,7 +147,7 @@ def _load_configuration(config_file: Path) -> tuple[bool, int, int, int]:
         try:
             port = int(environment_port)
         except ValueError as error:
-            raise ValueError("AQMAN_PORT must be an integer between 1 and 65535.") from error
+            raise ValueError(PORT_RANGE_MESSAGE.format(source="AQMAN_PORT")) from error
         port = _validate_port(port, "AQMAN_PORT")
     return (
         show_time,
@@ -149,7 +161,7 @@ def _validate_port(value: object, source: str) -> int:
     if (
         isinstance(value, bool)
         or not isinstance(value, int)
-        or not 1 <= value <= 65535
+        or not MIN_PORT <= value <= MAX_PORT
     ):
-        raise ValueError(f"{source} must be an integer between 1 and 65535.")
+        raise ValueError(PORT_RANGE_MESSAGE.format(source=source))
     return value

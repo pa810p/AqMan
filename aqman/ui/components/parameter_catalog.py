@@ -10,10 +10,10 @@ from aqman.services import (
     ParameterService,
     ValidationError,
 )
-from aqman.translations import translate
+from aqman.ui.components.translated_component import TranslatedComponent
 
 
-class ParameterCatalog:
+class ParameterCatalog(TranslatedComponent):
     def __init__(
         self,
         parameter_service: ParameterService,
@@ -54,16 +54,17 @@ class ParameterCatalog:
                         ui.label(parameter.unit).classes("text-body2")
                         if parameter.description:
                             ui.label(parameter.description).classes("text-body2")
-                    ui.button(
-                        icon="edit",
-                        on_click=lambda item=parameter: self.open_dialog(item),
-                    ).props("flat round").tooltip(self._t("edit_parameter"))
-                    ui.button(
-                        icon="delete",
-                        on_click=lambda parameter_id=parameter.id: self.confirm_delete(
-                            parameter_id
-                        ),
-                    ).props("flat round").tooltip(self._t("delete_parameter"))
+                    with ui.row().classes("items-center"):
+                        ui.button(
+                            icon="edit",
+                            on_click=lambda item=parameter: self.open_dialog(item),
+                        ).props("flat round").tooltip(self._t("edit_parameter"))
+                        ui.button(
+                            icon="delete",
+                            on_click=lambda parameter_id=parameter.id: self.confirm_delete(
+                                parameter_id
+                            ),
+                        ).props("flat round").tooltip(self._t("delete_parameter"))
                 ui.separator()
 
     def open_dialog(self, parameter: Parameter | None = None) -> None:
@@ -166,6 +167,3 @@ class ParameterCatalog:
                     on_click=delete,
                 ).props("color=negative")
         confirmation.open()
-
-    def _t(self, key: str) -> str:
-        return translate(self._language, key)

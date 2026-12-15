@@ -7,7 +7,7 @@ from pathlib import Path
 
 from nicegui import ui
 
-from aqman.config import get_settings
+from aqman.config import MAX_PORT, MIN_PORT, get_settings
 from aqman.database import create_database_engine, create_session_factory
 from aqman.logger import configure_logging
 from aqman.migrations import upgrade_database
@@ -44,8 +44,8 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--host", default=os.environ.get("AQMAN_HOST", "127.0.0.1"))
     parser.add_argument("--port", type=int)
     args = parser.parse_args()
-    if args.port is not None and not 1 <= args.port <= 65535:
-        parser.error("--port must be between 1 and 65535.")
+    if args.port is not None and not MIN_PORT <= args.port <= MAX_PORT:
+        parser.error(f"--port must be between {MIN_PORT} and {MAX_PORT}.")
     return args
 
 
@@ -95,15 +95,31 @@ def main() -> None:
         )
 
     logger.info("Starting NiceGUI server.")
-    ui.run(
-        native=args.mode == "native",
-        host=args.host,
-        port=port,
-        title="Aquarium Manager",
-        window_size=(1280, 800) if args.mode == "native" else None,
-        reload=False,
-        show=False,
-    )
+    native_mode = None
+    original_open_window = None
+    if args.mode == "native":
+        from nicegui.native import native_mode
+
+        from aqman.native_window import open_native_window
+
+        original_open_window = native_mode._open_window
+        native_mode._open_window = open_native_window
+    try:
+        ui.run(
+            native=args.mode == "native",
+            host=args.host,
+            port=port,
+            title="Aquarium Manager",
+            window_size=(1280, 800) if args.mode == "native" else None,
+            reload=False,
+            show=False,
+        )
+    except KeyboardInterrupt:
+        logger.info("Shutdown requested by user.")
+    finally:
+        if native_mode is not None and original_open_window is not None:
+            native_mode._open_window = original_open_window
+        engine.dispose()
 
 
 if __name__ == "__main__":

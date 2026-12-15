@@ -5,7 +5,7 @@ from datetime import datetime, time, timezone
 from nicegui import ui
 
 from aqman.services import RecordService, ValidationError
-from aqman.translations import translate
+from aqman.ui.components.translated_component import TranslatedComponent
 from aqman.ui.components.date_time_picker import DateTimePicker
 from aqman.ui.components.fertilizer_application_chart import (
     FertilizerApplicationChart,
@@ -36,7 +36,7 @@ def _end_of_local_day(value: datetime) -> datetime:
     return local_end.astimezone(timezone.utc)
 
 
-class AquariumCharts:
+class AquariumCharts(TranslatedComponent):
     def __init__(
         self,
         record_service: RecordService,
@@ -143,6 +143,3 @@ class AquariumCharts:
     def _show_range_status(self, key: str) -> None:
         self._range_status.set_text(self._t(key))
         self._range_status.set_visibility(True)
-
-    def _t(self, key: str) -> str:
-        return translate(self._language, key)

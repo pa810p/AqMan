@@ -13,6 +13,9 @@ def test_measurement_form_values_parameter_selection_and_reset(monkeypatch):
     install_datetime_picker(monkeypatch, measurement_form_module)
     saved = []
     form = MeasurementForm("en", saved.append, show_time=False)
+    assert all(
+        control.label != form._t("optional_note") for control in fake_ui.controls
+    )
     nitrate = SimpleNamespace(id=1, name="NO3", unit="mg/L")
     phosphate = SimpleNamespace(id=2, name="PO4", unit="mg/L")
 
@@ -28,20 +31,17 @@ def test_measurement_form_values_parameter_selection_and_reset(monkeypatch):
 
     form._parameter.value = "1"
     form._value.value = "4.25"
-    form._note.value = "after feeding"
     values = form.values
-    assert (values.parameter_id, values.parameter_name, values.value, values.note) == (
+    assert (values.parameter_id, values.parameter_name, values.value) == (
         1,
         "NO3",
         4.25,
-        "after feeding",
     )
     fake_ui.by_label(form._t("save_measurement")).on_click()
     assert saved == [form]
 
     form.reset_after_save()
     assert form._value.value is None
-    assert form._note.value == ""
     assert form._datetime.value.tzinfo is not None
 
 

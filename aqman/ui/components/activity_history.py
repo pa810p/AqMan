@@ -5,6 +5,10 @@ from datetime import datetime, timedelta
 
 from nicegui import ui
 
+from aqman.config import (
+    DEFAULT_ACTIVITY_HISTORY_PAGE_SIZE,
+    DEFAULT_ACTIVITY_HISTORY_RANGE_DAYS,
+)
 from aqman.models import FertilizerApplication, Measurement, WaterChange, WaterSource
 from aqman.services import (
     DailyAquariumHistory,
@@ -12,11 +16,11 @@ from aqman.services import (
     RecordService,
     ValidationError,
 )
-from aqman.translations import translate
+from aqman.ui.components.translated_component import TranslatedComponent
 from aqman.ui.components.record_edit_dialogs import RecordEditDialogs
 
 
-class ActivityHistory:
+class ActivityHistory(TranslatedComponent):
     def __init__(
         self,
         record_service: RecordService,
@@ -25,8 +29,8 @@ class ActivityHistory:
         water_source_labels: dict[WaterSource, str],
         edit_dialogs_provider: Callable[[], RecordEditDialogs],
         on_error: Callable[[Exception], None],
-        page_size: int = 10,
-        range_days: int = 365,
+        page_size: int = DEFAULT_ACTIVITY_HISTORY_PAGE_SIZE,
+        range_days: int = DEFAULT_ACTIVITY_HISTORY_RANGE_DAYS,
     ) -> None:
         self._record_service = record_service
         self._aquarium_id_provider = aquarium_id_provider
@@ -50,17 +54,20 @@ class ActivityHistory:
                 ui.label(self._t("empty_history"))
                 return
 
-            daily_history = self._record_service.daily_history(aquarium_id)
-            if not daily_history:
-                ui.label(self._t("empty_history"))
-                return
-
             range_start = (
                 datetime.now().astimezone() - timedelta(days=self._range_days)
             ).date()
-            daily_history = [day for day in daily_history if day.day >= range_start]
+            daily_history = self._record_service.daily_history(
+                aquarium_id,
+                since=range_start,
+            )
             if not daily_history:
-                ui.label(self._t("empty_history_range", days=self._range_days))
+                has_older_history = bool(self._record_service.daily_history(aquarium_id))
+                ui.label(
+                    self._t("empty_history_range", days=self._range_days)
+                    if has_older_history
+                    else self._t("empty_history")
+                )
                 return
 
             columns, parameter_ids, fertilizer_ids = self._history_columns(
@@ -190,16 +197,6 @@ class ActivityHistory:
         ]
         note_links.extend(
             {
-                "id": f"measurement-{measurement.id}",
-                "preview": self._note_preview(measurement.note),
-                "content": measurement.note,
-            }
-            for measurements in day.measurements.values()
-            for measurement in measurements
-            if measurement.note
-        )
-        note_links.extend(
-            {
                 "id": f"fertilizer-application-{application.id}",
                 "preview": self._note_preview(application.notes),
                 "content": application.notes,
@@ -292,12 +289,6 @@ class ActivityHistory:
                 entries.append(f"{fertilizer_name}={doses}")
 
         note_contents = [note.content for note in day.notes if note.content.strip()]
-        note_contents.extend(
-            measurement.note
-            for measurements in day.measurements.values()
-            for measurement in measurements
-            if measurement.note and measurement.note.strip()
-        )
         note_contents.extend(
             application.notes
             for application in day.fertilizer_applications
@@ -542,6 +533,3 @@ class ActivityHistory:
         if len(words) <= 6:
             return " ".join(words)
         return f"{' '.join(words[:6])}…"
-
-    def _t(self, key: str, **values: object) -> str:
-        return translate(self._language, key, **values)

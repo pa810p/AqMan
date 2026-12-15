@@ -9,7 +9,7 @@ from nicegui.events import UploadEventArguments
 from aqman.images import MAX_IMAGE_SIZE_BYTES
 from aqman.models import Aquarium
 from aqman.services import AquariumService, NotFoundError, ValidationError
-from aqman.translations import translate
+from aqman.ui.components.translated_component import TranslatedComponent
 
 
 def image_data_uri(data: bytes, content_type: str = "image/jpeg") -> str:
@@ -17,7 +17,7 @@ def image_data_uri(data: bytes, content_type: str = "image/jpeg") -> str:
     return f"data:{content_type};base64,{encoded}"
 
 
-class AquariumDialog:
+class AquariumDialog(TranslatedComponent):
     def __init__(
         self,
         aquarium_service: AquariumService,
@@ -136,6 +136,3 @@ class AquariumDialog:
                 ui.button(self._t("cancel"), on_click=dialog.close).props("flat")
                 ui.button(self._t("save"), on_click=save, icon="save")
         dialog.open()
-
-    def _t(self, key: str) -> str:
-        return translate(self._language, key)

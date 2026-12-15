@@ -26,6 +26,9 @@ def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+DEFAULT_TARGET_INCREASE_PPM = 5.0
+
+
 class UTCDateTime(TypeDecorator[datetime]):
     impl = DateTime
     cache_ok = True
@@ -117,12 +120,6 @@ class Fertilizer(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     dose_ml_per_100l: Mapped[float] = mapped_column(Float, nullable=False)
-    default_target_increase_ppm: Mapped[float] = mapped_column(
-        Float,
-        nullable=False,
-        default=5.0,
-        server_default=text("5.0"),
-    )
     created_at: Mapped[datetime] = mapped_column(
         UTCDateTime(),
         default=utc_now,
@@ -141,6 +138,10 @@ class FertilizerEffect(Base):
     __tablename__ = "fertilizer_effects"
     __table_args__ = (
         CheckConstraint("ppm_per_dose > 0", name="ck_fertilizer_effects_ppm_positive"),
+        CheckConstraint(
+            "default_target_increase_ppm IS NULL OR default_target_increase_ppm > 0",
+            name="ck_fertilizer_effects_default_target_positive",
+        ),
         UniqueConstraint(
             "fertilizer_id",
             "parameter_id",
@@ -155,6 +156,7 @@ class FertilizerEffect(Base):
     )
     parameter_id: Mapped[int] = mapped_column(ForeignKey("parameters.id"), nullable=False)
     ppm_per_dose: Mapped[float] = mapped_column(Float, nullable=False)
+    default_target_increase_ppm: Mapped[float | None] = mapped_column(Float)
 
     fertilizer: Mapped[Fertilizer] = relationship(back_populates="effects")
     parameter: Mapped[Parameter] = relationship(back_populates="fertilizer_effects")
@@ -202,7 +204,6 @@ class Measurement(Base):
     timestamp: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
     parameter_id: Mapped[int] = mapped_column(ForeignKey("parameters.id"), nullable=False)
     value: Mapped[float] = mapped_column(Float, nullable=False)
-    note: Mapped[str | None] = mapped_column(Text)
 
     aquarium: Mapped[Aquarium] = relationship(back_populates="measurements")
     parameter: Mapped[Parameter] = relationship(back_populates="measurements")

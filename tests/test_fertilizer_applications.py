@@ -89,6 +89,26 @@ def test_fertilizer_application_can_be_created_updated_and_deleted(application_s
     assert fertilizers.list_fertilizers() == []
 
 
+def test_fertilizer_without_effects_can_be_logged_in_history(application_services) -> None:
+    aquariums, fertilizers, _, records, _ = application_services
+    aquarium = aquariums.create_aquarium("Test tank", 180, None)
+    fertilizer = fertilizers.create_fertilizer("EasyLife Carbo", 10, [])
+    timestamp = datetime(2026, 10, 30, 12, 0, tzinfo=timezone.utc)
+
+    application = records.add_fertilizer_application(
+        aquarium.id,
+        timestamp,
+        fertilizer.id,
+        10,
+        None,
+    )
+
+    [history_entry] = records.daily_history(aquarium.id)[0].fertilizer_applications
+    assert application.actual_dose_ml == 10
+    assert history_entry.fertilizer.name == "EasyLife Carbo"
+    assert history_entry.actual_dose_ml == 10
+
+
 def test_fertilizer_application_history_is_grouped_by_local_day(application_services) -> None:
     aquariums, _, _, records, _ = application_services
     aquarium, fertilizer = create_fertilizer(application_services)

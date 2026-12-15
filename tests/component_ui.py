@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from types import SimpleNamespace
 
 
 class FakeControl:
@@ -13,7 +14,8 @@ class FakeControl:
         **kwargs,
     ) -> None:
         self.label = label
-        self.value = value
+        self.on_change = None
+        self._value = value
         self.options = options or {}
         self.on_click = on_click
         self.visible = True
@@ -25,7 +27,17 @@ class FakeControl:
         self.enabled = True
         self.deleted = False
         self.kwargs = kwargs
-        self.on_change = None
+
+    @property
+    def value(self):
+        return self._value
+
+    @value.setter
+    def value(self, new_value) -> None:
+        changed = new_value != self._value
+        self._value = new_value
+        if changed and self.on_change is not None:
+            self.on_change(SimpleNamespace(value=new_value))
 
     def classes(self, value):
         self.classes_value = value

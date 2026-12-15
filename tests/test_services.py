@@ -1,5 +1,5 @@
 from collections.abc import Generator
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from io import BytesIO
 from pathlib import Path
 
@@ -180,7 +180,6 @@ def test_parameter_with_measurements_cannot_be_deleted(services) -> None:
         datetime(2026, 10, 30, 12, 0, tzinfo=timezone.utc),
         parameter.id,
         5,
-        None,
     )
 
     with pytest.raises(ValidationError, match="used by measurements"):
@@ -201,7 +200,6 @@ def test_measurement_keeps_timezone_and_optional_parameters(services) -> None:
         measured_at,
         nitrate.id,
         12.5,
-        None,
     )
 
     [measurement] = records.measurements(aquarium.id)
@@ -217,7 +215,7 @@ def test_measurement_can_be_edited_and_moved_to_another_day(services) -> None:
     nitrate = parameters.create_parameter("NO3", "mg/l", None)
     original_timestamp = datetime(2026, 10, 29, 12, 0, tzinfo=timezone.utc)
     updated_timestamp = datetime(2026, 10, 30, 10, 30, tzinfo=timezone.utc)
-    records.record_measurement(aquarium.id, original_timestamp, ph.id, 6.8, None)
+    records.record_measurement(aquarium.id, original_timestamp, ph.id, 6.8)
     [original_measurement] = records.measurements(aquarium.id)
     loaded_measurement = records.get_measurement(aquarium.id, original_measurement.id)
     assert loaded_measurement.timestamp == original_timestamp
@@ -229,7 +227,6 @@ def test_measurement_can_be_edited_and_moved_to_another_day(services) -> None:
         updated_timestamp,
         nitrate.id,
         12.5,
-        " Retested ",
     )
 
     [updated_measurement] = records.measurements(aquarium.id)
@@ -237,7 +234,6 @@ def test_measurement_can_be_edited_and_moved_to_another_day(services) -> None:
     assert updated_measurement.id == original_measurement.id
     assert updated_measurement.parameter_id == nitrate.id
     assert updated_measurement.value == 12.5
-    assert updated_measurement.note == "Retested"
     [daily_history] = records.daily_history(aquarium.id)
     assert daily_history.day.isoformat() == "2026-10-30"
     assert daily_history.measurements[nitrate.id][0].id == original_measurement.id
@@ -253,7 +249,6 @@ def test_measurement_can_be_deleted_and_deletion_is_scoped_to_aquarium(services)
         datetime(2026, 10, 30, 12, 0, tzinfo=timezone.utc),
         parameter.id,
         5,
-        None,
     )
     [measurement] = records.measurements(aquarium.id)
 
@@ -276,7 +271,7 @@ def test_measurement_edit_is_scoped_to_its_aquarium(services) -> None:
     other_aquarium = aquariums.create_aquarium("Other", 40, None)
     ph = parameters.create_parameter("pH", "—", None)
     timestamp = datetime(2026, 10, 30, 12, 0, tzinfo=timezone.utc)
-    records.record_measurement(aquarium.id, timestamp, ph.id, 6.8, None)
+    records.record_measurement(aquarium.id, timestamp, ph.id, 6.8)
     [measurement] = records.measurements(aquarium.id)
 
     with pytest.raises(NotFoundError):
@@ -289,7 +284,6 @@ def test_measurement_edit_is_scoped_to_its_aquarium(services) -> None:
             timestamp,
             ph.id,
             7.2,
-            None,
         )
 
     [unchanged_measurement] = records.measurements(aquarium.id)
@@ -305,9 +299,9 @@ def test_measured_parameters_are_scoped_and_ordered_by_latest_measurement(servic
     unused = parameters.create_parameter("K", "mg/L", None)
     start = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
     later = datetime(2026, 10, 2, 12, 0, tzinfo=timezone.utc)
-    records.record_measurement(aquarium.id, start, nitrate.id, 5, None)
-    records.record_measurement(aquarium.id, later, phosphate.id, 0.2, None)
-    records.record_measurement(other_aquarium.id, later, unused.id, 3, None)
+    records.record_measurement(aquarium.id, start, nitrate.id, 5)
+    records.record_measurement(aquarium.id, later, phosphate.id, 0.2)
+    records.record_measurement(other_aquarium.id, later, unused.id, 3)
 
     measured = records.measured_parameters(aquarium.id)
 
@@ -328,12 +322,11 @@ def test_measurements_in_range_are_sorted_and_include_both_boundaries(services) 
         start - timedelta(seconds=1),
         nitrate.id,
         1,
-        None,
     )
-    records.record_measurement(aquarium.id, end, nitrate.id, 3, None)
-    records.record_measurement(aquarium.id, middle, phosphate.id, 0.2, None)
-    records.record_measurement(aquarium.id, middle, nitrate.id, 2, None)
-    records.record_measurement(other_aquarium.id, middle, nitrate.id, 99, None)
+    records.record_measurement(aquarium.id, end, nitrate.id, 3)
+    records.record_measurement(aquarium.id, middle, phosphate.id, 0.2)
+    records.record_measurement(aquarium.id, middle, nitrate.id, 2)
+    records.record_measurement(other_aquarium.id, middle, nitrate.id, 99)
 
     measurements = records.measurements_in_range(
         aquarium.id,
@@ -533,13 +526,12 @@ def test_daily_history_groups_same_day_records_and_keeps_all_entries(services) -
     ph = parameters.create_parameter("pH", "—", None)
     timestamp = datetime(2026, 2, 1, 12, 0, tzinfo=timezone.utc)
 
-    records.record_measurement(aquarium.id, timestamp, ph.id, 6.8, None)
+    records.record_measurement(aquarium.id, timestamp, ph.id, 6.8)
     records.record_measurement(
         aquarium.id,
         timestamp + timedelta(hours=2),
         ph.id,
         7.1,
-        None,
     )
     records.add_note(aquarium.id, timestamp, None, "First note for the day.")
     records.add_note(
@@ -569,6 +561,37 @@ def test_daily_history_groups_same_day_records_and_keeps_all_entries(services) -
         WaterSource.RO,
         WaterSource.TAP,
     ]
+
+
+def test_daily_history_since_limits_results_to_local_days_from_the_given_date(
+    services,
+) -> None:
+    aquariums, parameters, records = services
+    aquarium = aquariums.create_aquarium("Range", 80, None)
+    ph = parameters.create_parameter("pH", "—", None)
+    since = date(2026, 3, 10)
+    day_start = datetime.combine(since, time.min).astimezone()
+    before_boundary = day_start - timedelta(minutes=1)
+
+    for timestamp in (before_boundary, day_start, day_start + timedelta(days=1)):
+        records.record_measurement(aquarium.id, timestamp, ph.id, 7.0)
+        records.add_note(aquarium.id, timestamp, None, "Note")
+        records.add_water_change(aquarium.id, timestamp, WaterSource.RO, 10, None)
+
+    limited = records.daily_history(aquarium.id, since=since)
+
+    assert [day.day for day in limited] == [date(2026, 3, 11), since]
+    assert all(day.measurements and day.notes and day.water_changes for day in limited)
+    assert len(records.daily_history(aquarium.id)) == 3
+
+
+def test_get_aquarium_returns_existing_or_raises_not_found(services) -> None:
+    aquariums, _, _ = services
+    aquarium = aquariums.create_aquarium("Single", 50, None)
+
+    assert aquariums.get_aquarium(aquarium.id).name == "Single"
+    with pytest.raises(NotFoundError, match="Aquarium not found"):
+        aquariums.get_aquarium(aquarium.id + 1)
 
 
 def test_rejects_invalid_values_and_naive_datetimes(services) -> None:
@@ -614,6 +637,9 @@ def test_alembic_upgrade_creates_initial_schema(tmp_path: Path) -> None:
     engine = create_database_engine(database_url)
     table_names = set(inspect(engine).get_table_names())
     aquarium_columns = {column["name"] for column in inspect(engine).get_columns("aquariums")}
+    measurement_columns = {
+        column["name"] for column in inspect(engine).get_columns("measurements")
+    }
     engine.dispose()
     assert {
         "alembic_version",
@@ -627,7 +653,6 @@ def test_alembic_upgrade_creates_initial_schema(tmp_path: Path) -> None:
         "fertilizer_applications",
     } <= table_names
     assert "measurement_sessions" not in table_names
-    measurement_columns = {column["name"] for column in inspect(engine).get_columns("measurements")}
     assert {"aquarium_id", "timestamp"} <= measurement_columns
     assert "session_id" not in measurement_columns
     assert "thumbnail_data" in aquarium_columns

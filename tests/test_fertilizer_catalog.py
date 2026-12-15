@@ -18,7 +18,6 @@ def make_fertilizer(fertilizer_id=4, name="Nitrate", effects=None):
         id=fertilizer_id,
         name=name,
         dose_ml_per_100l=5,
-        default_target_increase_ppm=5.0,
         effects=effects
         if effects is not None
         else [
@@ -26,6 +25,7 @@ def make_fertilizer(fertilizer_id=4, name="Nitrate", effects=None):
                 parameter_id=1,
                 parameter=parameter,
                 ppm_per_dose=2.5,
+                default_target_increase_ppm=5.0,
             )
         ],
     )
@@ -98,7 +98,11 @@ def test_refresh_renders_empty_and_populated_catalog(monkeypatch):
     assert changed[-1] == service.fertilizers
     assert fake_ui.by_label("Nitrate")
     assert fake_ui.by_label(
-        catalog._t("fertilizer_default_target_summary", target=5.0)
+        catalog._t(
+            "fertilizer_default_target_pair_summary",
+            parameter="NO3 (mg/L)",
+            target=5.0,
+        )
     )
     assert fake_ui.by_label(catalog._t("fertilizer_effect_line", parameter="NO3 (mg/L)", ppm=2.5))
 
@@ -119,8 +123,7 @@ def test_create_dialog_adds_removes_and_saves_effect_rows(monkeypatch):
         for control in fake_ui.buttons()
         if control.kwargs.get("icon") == "close"
     )
-    assert not only_row_remove.enabled
-    only_row_remove.on_click()
+    assert only_row_remove.enabled
     first_parameter = parameter_inputs[0]
     first_parameter.value = 1
     first_parameter.on_change(None)
@@ -146,7 +149,7 @@ def test_create_dialog_adds_removes_and_saves_effect_rows(monkeypatch):
     ]
     assert all(button.enabled for button in remove_buttons)
     remove_buttons[0].on_click()
-    assert sum(button.enabled for button in remove_buttons) == 1
+    assert remove_buttons[1].enabled
 
     remaining_parameter = [
         control
@@ -162,10 +165,18 @@ def test_create_dialog_adds_removes_and_saves_effect_rows(monkeypatch):
     ppm_input.value = "3.25"
     fake_ui.by_label(catalog._t("fertilizer_name")).value = "Phosphate"
     fake_ui.by_label(catalog._t("fertilizer_dose")).value = "8"
-    fake_ui.by_label(catalog._t("fertilizer_default_target_increase")).value = "12.5"
+    fake_ui.by_label(catalog._t("add_fertilizer_default_target")).on_click()
+    target_parameter = fake_ui.by_label(
+        catalog._t("fertilizer_default_target_parameter")
+    )
+    target_parameter.value = 2
+    target_increase = fake_ui.by_label(
+        catalog._t("fertilizer_default_target_increase")
+    )
+    target_increase.value = "12.5"
     fake_ui.by_label(catalog._t("save")).on_click()
 
-    assert service.created == [("Phosphate", 8.0, [(2, 3.25)], 12.5)]
+    assert service.created == [("Phosphate", 8.0, [(2, 3.25)], [(2, 12.5)])]
     assert saved == [True]
     assert errors == []
     assert fake_ui.dialogs[0].closed
@@ -211,12 +222,18 @@ def test_create_dialog_shows_empty_parameter_state(monkeypatch):
     assert fake_ui.by_label(catalog._t("no_fertilizer_parameters"))
     fake_ui.by_label(catalog._t("fertilizer_name")).value = "Empty"
     fake_ui.by_label(catalog._t("fertilizer_dose")).value = 5
+    next(
+        button
+        for button in fake_ui.buttons()
+        if button.kwargs.get("icon") == "close"
+    ).on_click()
     fake_ui.by_label(catalog._t("save")).on_click()
-    assert isinstance(errors[0], ValidationError)
-    assert saved == []
+    assert service.created == [("Empty", 5.0, [], [])]
+    assert errors == []
+    assert saved == [True]
 
 
-def test_create_dialog_requires_a_default_target(monkeypatch):
+def test_create_dialog_rejects_default_target_without_an_increase(monkeypatch):
     service = FertilizerService()
     fake_ui, catalog, _, saved, errors = build_catalog(monkeypatch, service)
     catalog.open_dialog()
@@ -224,6 +241,8 @@ def test_create_dialog_requires_a_default_target(monkeypatch):
     fake_ui.by_label(catalog._t("fertilizer_dose")).value = 5
     fake_ui.by_label(catalog._t("fertilizer_effect_parameter")).value = 1
     fake_ui.by_label(catalog._t("fertilizer_effect_ppm")).value = 2
+    fake_ui.by_label(catalog._t("add_fertilizer_default_target")).on_click()
+    fake_ui.by_label(catalog._t("fertilizer_default_target_parameter")).value = 1
     fake_ui.by_label(catalog._t("fertilizer_default_target_increase")).value = None
 
     fake_ui.by_label(catalog._t("save")).on_click()
@@ -266,10 +285,32 @@ def test_edit_dialog_updates_existing_fertilizer(monkeypatch):
     fake_ui.by_label(catalog._t("fertilizer_default_target_increase")).value = "7.5"
     fake_ui.by_label(catalog._t("save")).on_click()
 
-    assert service.updated == [(4, "Nitrate Plus", 6.5, [(1, 2.5)], 7.5)]
+    assert service.updated == [(4, "Nitrate Plus", 6.5, [(1, 2.5)], [(1, 7.5)])]
     assert saved == [True]
     assert errors == []
     assert fake_ui.dialogs[0].closed
+
+
+def test_edit_dialog_can_remove_a_default_target_pair(monkeypatch):
+    fertilizer = make_fertilizer()
+    service = FertilizerService()
+    service.fertilizers = [fertilizer]
+    fake_ui, catalog, _, saved, errors = build_catalog(monkeypatch, service)
+
+    catalog.open_dialog(fertilizer.id)
+    remove_default_target = next(
+        button
+        for button in fake_ui.buttons()
+        if button.kwargs.get("icon") == "close"
+        and button.tooltip_value
+        == catalog._t("remove_fertilizer_default_target")
+    )
+    remove_default_target.on_click()
+    fake_ui.by_label(catalog._t("save")).on_click()
+
+    assert service.updated == [(4, "Nitrate", 5, [(1, 2.5)], [])]
+    assert saved == [True]
+    assert errors == []
 
 
 def test_edit_missing_fertilizer_returns_error_without_opening_dialog(monkeypatch):
